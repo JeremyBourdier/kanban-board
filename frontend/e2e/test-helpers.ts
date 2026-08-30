@@ -14,6 +14,14 @@ export async function mockAuthenticatedUser(
 
   const mockJwt = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJtb2NrLXVzZXItMTIzIiwiZXhwIjoyMTAyNTA4MzE1LCJyb2xlIjoiYXV0aGVudGljYXRlZCJ9.mocksignature';
 
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('kanban-e2e-initialized')) {
+      localStorage.removeItem('kanban_theme');
+      localStorage.removeItem('kanban_chat_history_v2');
+      sessionStorage.setItem('kanban-e2e-initialized', 'true');
+    }
+  });
+
   await page.addInitScript(
     ({ jwt, name, email, userName }) => {
       const mockSession = {
