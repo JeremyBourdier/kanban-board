@@ -24,9 +24,13 @@ test.describe('Kanban AI Assistant Chat Suite', () => {
       return route.continue();
     });
 
+    let responseNumber = 0;
     await page.route('**/api/chat', async (route) => {
       const body = route.request().postDataJSON();
       const lastMsg = body.messages[body.messages.length - 1];
+      if (lastMsg.content === 'Mensaje lento') {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
       let reply = 'Respuesta simulada del asistente para: ' + lastMsg.content;
       if (lastMsg.content.includes('resumen')) {
         reply = '### Resumen Actual del Tablero Kanban\n- Total de tareas registradas: 6';
@@ -36,7 +40,7 @@ test.describe('Kanban AI Assistant Chat Suite', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           message: {
-            id: `mock-${Date.now()}`,
+            id: `mock-${++responseNumber}`,
             role: 'assistant',
             content: reply,
             timestamp: new Date().toISOString(),
@@ -115,5 +119,20 @@ test.describe('Kanban AI Assistant Chat Suite', () => {
     await page.getByTestId('chat-clear-btn').click();
     await expect(userMsg).not.toBeVisible();
     await expect(page.getByTestId('chat-messages-list')).toContainText('Antigravity');
+  });
+
+  test('does not restore an in-flight response after clearing history', async ({ page }) => {
+    await page.getByTestId('chat-floating-button').click();
+
+    await page.getByTestId('chat-input').fill('Mensaje lento');
+    const responsePromise = page.waitForResponse('**/api/chat');
+    await page.getByTestId('chat-send-btn').click();
+    await expect(page.getByTestId('chat-message-user')).toContainText('Mensaje lento');
+
+    await page.getByTestId('chat-clear-btn').click();
+    await expect(page.getByTestId('chat-messages-list')).not.toContainText('Mensaje lento');
+
+    await responsePromise;
+    await expect(page.getByTestId('chat-messages-list')).not.toContainText('Respuesta simulada del asistente para: Mensaje lento');
   });
 });

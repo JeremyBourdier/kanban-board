@@ -41,6 +41,7 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({ boardContext, isOpen, on
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const conversationVersionRef = useRef(0);
 
   // Load chat history from localStorage
   useEffect(() => {
@@ -93,6 +94,7 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({ boardContext, isOpen, on
     };
 
     const updated = [...messages, userMessage];
+    const conversationVersion = conversationVersionRef.current;
     persistMessages(updated);
     setInputValue('');
     setIsLoading(true);
@@ -110,7 +112,9 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({ boardContext, isOpen, on
       if (response.ok) {
         const data = await response.json();
         if (data?.message) {
-          persistMessages([...updated, data.message]);
+          if (conversationVersionRef.current === conversationVersion) {
+            persistMessages([...updated, data.message]);
+          }
         }
       } else {
         const errorMsg: Message = {
@@ -119,7 +123,9 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({ boardContext, isOpen, on
           content: 'Ocurrió un error al procesar tu consulta con Antigravity. Por favor intenta nuevamente.',
           timestamp: new Date().toISOString(),
         };
-        persistMessages([...updated, errorMsg]);
+        if (conversationVersionRef.current === conversationVersion) {
+          persistMessages([...updated, errorMsg]);
+        }
       }
     } catch (err) {
       const networkErrorMsg: Message = {
@@ -128,7 +134,9 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({ boardContext, isOpen, on
         content: 'No se pudo conectar con el agente Antigravity. Verifica tu conexión.',
         timestamp: new Date().toISOString(),
       };
-      persistMessages([...updated, networkErrorMsg]);
+      if (conversationVersionRef.current === conversationVersion) {
+        persistMessages([...updated, networkErrorMsg]);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -142,6 +150,7 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({ boardContext, isOpen, on
   };
 
   const handleClearHistory = () => {
+    conversationVersionRef.current += 1;
     persistMessages(INITIAL_MESSAGES);
   };
 
